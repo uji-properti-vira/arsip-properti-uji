@@ -621,6 +621,17 @@ function configLengkap() {
 }
 
 /** Tulisan dirapikan saat jari pindah dari kotak isian. */
+/** 5.16: kotak Deskripsi: bulatan "• " muncul sendiri saat mulai mengetik dan setiap Enter. */
+function pasangPoin(t) {
+  const sisip = function (teks) { t.setRangeText(teks, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', { bubbles: true })); };
+  t.addEventListener('focus', function () { if (!t.value.trim()) { t.value = '• '; t.setSelectionRange(2, 2); } });
+  t.addEventListener('beforeinput', function (e) {
+    if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); sisip('\n• '); }
+  });
+  // Baris bulatan kosong dibuang saat selesai mengetik (sebelum dirapikan dan disimpan).
+  t.addEventListener('blur', function () { t.value = t.value.split('\n').filter(function (b) { return b.replace(/[•\s]/g, ''); }).join('\n'); });
+}
+
 function pasangRapi(isian, fn) {
   isian.addEventListener('blur', function () {
     const v = fn(isian.value);
@@ -5491,12 +5502,24 @@ function wadahMiniListing(l) {
   const w = el('span', { class: 'listing-mini', 'aria-hidden': 'true' },
     n > 1 ? el('span', { class: 'listing-mini-n' }, ikon('gambar', 'ikon-mini'), el('span', { text: String(n) })) : null);
   if (MINI_LISTING[l.id_listing]) { isiMini(w, MINI_LISTING[l.id_listing]); return w; }
+  // 5.16: gambar kecil yang pernah dimuat disimpan di HP, jadi kartu langsung bergambar saat dibuka lagi.
+  dbAmbil('mini', kunciMiniListing(l)).then(function (src) {
+    if (typeof src !== 'string' || MINI_LISTING[l.id_listing]) return;
+    MINI_LISTING[l.id_listing] = src;
+    (ANTRE_MINI_LST.pasang[l.id_listing] || []).forEach(function (x) { isiMini(x, src); });
+    delete ANTRE_MINI_LST.pasang[l.id_listing];
+    ANTRE_MINI_LST.ids = ANTRE_MINI_LST.ids.filter(function (x) { return x !== l.id_listing; });
+  });
   (ANTRE_MINI_LST.pasang[l.id_listing] = ANTRE_MINI_LST.pasang[l.id_listing] || []).push(w);
   if (ANTRE_MINI_LST.ids.indexOf(l.id_listing) < 0) ANTRE_MINI_LST.ids.push(l.id_listing);
   clearTimeout(ANTRE_MINI_LST.jadwal);
   ANTRE_MINI_LST.jadwal = setTimeout(jalankanAntreMini, 150);
   return w;
 }
+
+function waktuSekarangTeks() { return new Date().toISOString(); }
+// shortcut: gambar kecil listing disimpan di HP tanpa batas jumlah (kecil, sekitar 20 KB); dikosongkan saat Keluar.
+function kunciMiniListing(l) { return 'L:' + l.id_listing + ':' + (l.diubah_pada || ''); }
 
 async function jalankanAntreMini() {
   while (ANTRE_MINI_LST.ids.length) {
@@ -5508,7 +5531,11 @@ async function jalankanAntreMini() {
     } catch (e) { /* kartu tetap tampil tanpa gambar */ }
     ids.forEach(function (id) {
       const m = hasil[id];
-      if (m) MINI_LISTING[id] = 'data:' + m.mime + ';base64,' + m.gambar;
+      if (m) {
+        MINI_LISTING[id] = 'data:' + m.mime + ';base64,' + m.gambar;
+        const ld = cariListing(id);
+        if (ld) dbTaruh('mini', kunciMiniListing(ld), MINI_LISTING[id]);
+      }
       (ANTRE_MINI_LST.pasang[id] || []).forEach(function (w) { if (m) isiMini(w, MINI_LISTING[id]); else w.remove(); });
       delete ANTRE_MINI_LST.pasang[id];
     });
@@ -5533,8 +5560,9 @@ function bagianGambarListing(l, wb) {
   const jumlah = function () { return jumlahGambarListing(l); };
   const catatJumlah = function (n) {
     l.gambar_n = n || '';
+    l.diubah_pada = waktuSekarangTeks();   // 5.16: kunci simpanan gambar di HP ikut berganti
     const d = cariListing(l.id_listing);
-    if (d) d.gambar_n = n || '';
+    if (d) { d.gambar_n = n || ''; d.diubah_pada = l.diubah_pada; }
     delete MINI_LISTING[l.id_listing];
   };
   const unduhSemua = function (files) {
@@ -5572,13 +5600,18 @@ function bagianGambarListing(l, wb) {
     if (tombolBagi) wadah.append(tombolBagi);
     wadah.append(masukan);
 
-    (async function () {
-      for (let i = 0; i < n; i++) {
+    // 5.16: semua gambar diminta bersamaan; yang sudah pernah dibuka diambil dari HP.
+    for (let i = 0; i < n; i++) (async function () {
+        const kunciHp = 'L:' + l.id_listing + ':' + i + ':' + (l.diubah_pada || '');   // berganti sendiri bila gambarnya diubah
         try {
-          const j = await panggil('ambilGambarListing', { id_listing: l.id_listing, nomor: i });
+          let b = await dbAmbil('foto', kunciHp);
+          let j = { ok: b instanceof Blob };
+          if (!j.ok) {
+            j = await panggil('ambilGambarListing', { id_listing: l.id_listing, nomor: i });
+            if (j.ok) { b = base64KeBlob(j.data.gambar, 'image/jpeg'); simpanFotoHp(kunciHp, b); }
+          }
           if (S.layar !== st) return;
           if (j.ok) {
-            const b = base64KeBlob(j.data.gambar, 'image/jpeg');
             blobs[i] = b;
             const u = URL.createObjectURL(b);
             kotak[i].img.src = u;
@@ -5589,7 +5622,6 @@ function bagianGambarListing(l, wb) {
           if (e instanceof GalatSesi) return;
           if (kotak[i]) kotak[i].k.classList.add('galat');
         }
-      }
     })();
   }
 
@@ -5824,7 +5856,8 @@ function layarFormListing(isi, p) {
 
   const komisi = bidangTeks('fLKomisi', 'Kalau terjual', 'Boleh kosong', v.komisi_kesepakatan, { autocomplete: 'off', maxlength: '80', placeholder: 'Contoh: 50:50' });
   const komisiSewa = bidangTeks('fLKomisiSewa', 'Kalau tersewa', 'Boleh kosong', v.komisi_sewa, { autocomplete: 'off', maxlength: '80', placeholder: 'Contoh: 1 bulan sewa' });
-  const catatan = bidangTeks('fLCatatan', 'Deskripsi', 'Ikut dikirim saat Bagikan gambar', v.catatan, { maxlength: '1000', placeholder: 'Satu baris satu poin. Contoh:\nRumah hook\nDekat stasiun' }, true);   // 5.16: dulu Catatan
+  const catatan = bidangTeks('fLCatatan', 'Deskripsi', 'Ikut dikirim saat Bagikan gambar', v.catatan, { maxlength: '1000', placeholder: '• Rumah hook\n• Dekat stasiun' }, true);   // 5.16: dulu Catatan
+  pasangPoin(catatan.isian);
   pasangRapi(catatan.isian, rapiKalimat_);
 
   // Gambar promo dari agen: hanya untuk listing baru; yang sudah ada diatur dari rincian listing.
@@ -5869,11 +5902,11 @@ function layarFormListing(isi, p) {
     el('div', { class: 'baris-2' }, lt.wadah, lb.wadah),
     el('div', { class: 'baris-2' }, pj.wadah, le.wadah),
     el('div', { class: 'baris-3' }, lantai.wadah, kt.wadah, km.wadah),
-    sert.wadah, sertTeks.wadah, hadap.wadah,
+    sert.wadah, sertTeks.wadah, hadap.wadah, catatan.wadah,   // 5.16: deskripsi pindah ke sini (dulu di bawah komisi)
     judulBagian('Agen yang memposting'), agenNama.wadah, agenKantor.wadah, agenHp.wadah,
     judulBagian('Bagi komisi untuk saya'),
     el('p', { class: 'kecil redup', text: 'Isi sesuai kesepakatan dengan agen. Jual dan sewa boleh beda.' }),
-    komisi.wadah, komisiSewa.wadah, catatan.wadah);
+    komisi.wadah, komisiSewa.wadah);
   if (blokGambar) isi.append(blokGambar);
   if (teksAsli) {
     isi.append(el('details', { class: 'lipat' },
@@ -6653,7 +6686,8 @@ function layarFormProperti(isi, p) {
         komisiJenisSewa.wadah, komisiPersenSewa.wadah, komisiRpSewa.wadah,
         el('p', { class: 'kecil redup catatan-komisi' }, ikon('perisai', 'ikon-mini'), 'Hanya untuk agen. Tidak pernah ikut dibagikan ke pembeli atau dicetak di PDF.'))));
 
-  const cat = bidangTeks('fCatProp', 'Deskripsi', 'Ikut dikirim ke WhatsApp', ubah ? pr.catatan : '', { maxlength: '1000', placeholder: 'Satu baris satu poin. Contoh:\nRumah hook\nDekat tol' }, true);   // 5.16: dulu Catatan
+  const cat = bidangTeks('fCatProp', 'Deskripsi', 'Ikut dikirim ke WhatsApp', ubah ? pr.catatan : '', { maxlength: '1000', placeholder: '• Rumah hook\n• Dekat tol' }, true);   // 5.16: dulu Catatan
+  pasangPoin(cat.isian);
   pasangRapi(cat.isian, rapiKalimat_);
   const tombolSimpan = tombol('tombol-utama', 'centang', 'Simpan', simpan);
 
@@ -6958,7 +6992,7 @@ function teksCobroke(pr) {
 
 /** 5.16: deskripsi jadi poin ke bawah. Dipecah per baris (Enter) dan per koma; koma di angka (2,5 km) tidak dipecah. */
 function poinDeskripsi(teks) {
-  const poin = String(teks || '').split(/\n|,(?!\d)/).map(function (x) { return x.replace(/^[\s•\-*]+/, '').trim(); }).filter(Boolean);
+  const poin = String(teks || '').split(/\n|,(?!\d)|\s·\s/).map(function (x) { return x.replace(/^[\s•\-*]+/, '').trim(); }).filter(Boolean);
   return poin.length ? ['*Deskripsi:*'].concat(poin.map(function (x) { return '• ' + x.charAt(0).toUpperCase() + x.slice(1); })) : [];
 }
 
