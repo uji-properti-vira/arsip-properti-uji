@@ -1227,3 +1227,19 @@ body.layar-masuk .isi { max-width: none; padding: 0; }
 .geser-slide img.penuh { position: absolute; inset: 0; }
 /* 5.13: pratinjau pesan WhatsApp di layar Gambar Promo */
 .kotak-pesan-wa { margin: 6px 0 0; padding: 12px 14px; border-radius: 12px; background: #DCF8C6; color: #1F2A24; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+
+/* 5.16: penanda antrean kirim foto (pojok bawah, di atas menu bawah) */
+.antre-lencana {
+  position: fixed; right: 14px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+  max-width: calc(100vw - 28px); min-height: 44px; padding: 10px 16px; border-radius: 9999px;
+  border: 1px solid var(--utama-gelap); background: var(--utama); color: #fff;
+  font: inherit; font-weight: 600; font-size: .95rem; box-shadow: 0 6px 18px rgba(0,0,0,.18);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.antre-lencana.gagal { background: #A3261B; border-color: #A3261B; }
+.antre-lencana.selesai { background: var(--sukses-latar); color: var(--sukses-teks); border-color: var(--sukses-garis); cursor: default; }
+@media (min-width: 1000px) { .antre-lencana { bottom: 20px; } }
+.antre-daftar { display: grid; gap: 8px; max-height: 45vh; overflow-y: auto; }
+.antre-baris { padding: 10px 12px; border: 1px solid var(--garis); border-radius: 12px; background: var(--kartu); }
+.antre-baris p { margin: 0; overflow-wrap: anywhere; }
+.antre-baris.gagal { border-color: var(--gagal-garis); background: var(--gagal-latar); color: var(--gagal-teks); }
