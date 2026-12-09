@@ -97,6 +97,7 @@ const CONFIG = {
   IDENTITAS_WA: 'Puji Tan - GP Kemang',   // cara memperkenalkan diri ke agen atau broker lain
   SEBUTAN_PEMBELI: 'investor properti',   // dipakai kalau pesannya tidak ditujukan ke satu orang tertentu
   FOTO_PER_HALAMAN: 6,        // foto per halaman di layar Bagikan (2 kolom x 3 baris)
+  VERSI: '5.16',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
   VERSI_SERVER_MIN: '3.1'     // versi Code.gs yang dibutuhkan tampilan ini
 };
 
@@ -2995,7 +2996,9 @@ function layarBeranda(isi) {
   const aksi = el('div', { class: 'stat-aksi g-aksi' }, tombol('hanya-hp', 'keluar', 'Keluar', keluar));
   const lainLaptop = el('div', { class: 'g-lainlaptop hanya-laptop' }, tombol('tombol-kedua', 'perangkat', 'Keluar dari semua HP', keluarSemua));
 
-  isi.append(el('div', { class: 'beranda' }, kartuIngat, kartuUltah(), hero, cari, kisi, ringkas, kartuTerbaru, papan, lain, aksi, lainLaptop, infoKecepatan()));
+  isi.append(el('div', { class: 'beranda' }, kartuIngat, kartuUltah(), hero, cari, kisi, ringkas, kartuTerbaru, papan, lain, aksi, lainLaptop, infoKecepatan(),
+    // 5.16: nomor versi, supaya kelihatan apakah HP ini sudah memakai tampilan dan server terbaru.
+    el('p', { class: 'kecil redup info-versi', text: 'Tampilan versi ' + CONFIG.VERSI + ' · Server versi ' + ((S.data && S.data.versiPustaka) || '-') })));
 
   /** Perbarui tanpa menutup layar: data lama tetap tampil sampai data baru datang. */
   async function perbarui() {

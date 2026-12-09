@@ -1159,6 +1159,7 @@ body.layar-masuk .isi { max-width: none; padding: 0; }
 .gambar-kotak:not(.siap):not(.galat) { animation: kedip-mini 1.4s ease-in-out infinite; }
 .gambar-kotak.galat::after { content: 'Gagal dimuat'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; color: var(--redup); }
 .gambar-kotak img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+.gambar-kotak:not(.siap) img { visibility: hidden; }   /* 5.16: tanpa ikon gambar rusak sebelum gambarnya siap */
 .gambar-hapus {
   position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 34px; height: 34px;
   border: 0; border-radius: 50%; background: rgba(20, 22, 20, .68); color: #fff; cursor: pointer;
@@ -1243,3 +1244,4 @@ body.layar-masuk .isi { max-width: none; padding: 0; }
 .antre-baris { padding: 10px 12px; border: 1px solid var(--garis); border-radius: 12px; background: var(--kartu); }
 .antre-baris p { margin: 0; overflow-wrap: anywhere; }
 .antre-baris.gagal { border-color: var(--gagal-garis); background: var(--gagal-latar); color: var(--gagal-teks); }
+.info-versi { text-align: center; margin: 12px 0 0; }   /* 5.16 */
