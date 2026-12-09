@@ -5598,7 +5598,17 @@ function bagianGambarListing(l, wb) {
     const tombolTambah = n < GAMBAR_LISTING_MAKS ? el('button', { type: 'button', class: 'tambah-gambar', onclick: function () { masukan.value = ''; masukan.click(); } },
       el('span', { class: 'tambah-gambar-ikon' }, ikon('gambar')),
       el('span', { class: 'tengah' }, el('span', { class: 'tambah-gambar-judul', text: 'Tambah gambar' }), el('span', { class: 'tambah-gambar-sub', text: 'Pilih dari galeri · maksimal ' + GAMBAR_LISTING_MAKS }))) : null;
-    const tombolBagi = n ? tombol('tombol-kedua', 'bagikan', 'Bagikan gambar', function () { bagikan(tombolBagi); }) : null;
+    // 5.17: keterangan dan gambar dikirim terpisah (WhatsApp menempelkan tulisan ke setiap gambar bila bersamaan).
+    const tombolKetL = tombol('tombol-wa', ikonWa('putih'), 'Kirim keterangan', function () { kirimKetListing(tandaKetL); });
+    const tandaKetL = el('p', { class: 'kecil teks-hijau tengah-teks tersembunyi', text: '✓ Sudah dibuka di WhatsApp' });
+    const tombolGbr = n ? tombol('tombol-wa', ikonWa('putih'), 'Kirim gambar (' + n + ')', function () { bagikan(tombolGbr); }) : null;
+    const tombolBagi = el('div', { class: 'tumpuk jarak-atas-kecil' },
+      el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 1' }), tombolKetL, tandaKetL),
+      tombolGbr ? el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 2' }), tombolGbr) : null,
+      el('div', { class: 'tengah-teks' }, tombol('tombol-kedua tombol-kecil', 'salin', 'Salin keterangan', function () {
+        try { navigator.clipboard.writeText(teksKetListing()); } catch (e) { /* abaikan */ }
+        tampilBanner(wb, { jenis: 'sukses', judul: 'Keterangan disalin', pesan: 'Tempel di WhatsApp atau aplikasi lain.' });
+      })));
     wadah.append(kisi);
     if (tombolTambah) wadah.append(tombolTambah);
     if (tombolBagi) wadah.append(tombolBagi);
@@ -5674,6 +5684,14 @@ function bagianGambarListing(l, wb) {
     }
   }
 
+  function teksKetListing() { return ['*' + (l.nama || 'Listing') + '*'].concat(poinDeskripsi(l.catatan).slice(1)).join('\n'); }
+  function kirimKetListing(tanda) {
+    const teks = teksKetListing(), selesai = function () { tanda.classList.remove('tersembunyi'); };
+    const wa = function () { window.open('https://wa.me/?text=' + encodeURIComponent(teks), '_blank', 'noopener'); selesai(); };
+    if (!navigator.share) { wa(); return; }
+    navigator.share({ text: teks }).then(selesai).catch(function (e) { if (!e || e.name !== 'AbortError') wa(); });
+  }
+
   async function bagikan(t) {
     const ada = blobs.filter(Boolean);
     if (!ada.length) { umumkan('Gambar belum selesai dimuat.'); return; }
@@ -5683,13 +5701,12 @@ function bagianGambarListing(l, wb) {
     t.disabled = true;
     t.querySelector('span').textContent = 'Membuka menu...';
     try {
-      // 5.16: judul + deskripsi listing ikut terkirim bersama gambarnya.
-      await navigator.share({ files: files, text: ['*' + (l.nama || 'Listing') + '*'].concat(poinDeskripsi(l.catatan).slice(1)).join('\n') });
+      await navigator.share({ files: files });   // 5.17: gambar saja; keterangan lewat Langkah 1
     } catch (e) {
       if (!e || e.name !== 'AbortError') unduhSemua(files);
     } finally {
       t.disabled = false;
-      t.querySelector('span').textContent = 'Bagikan gambar';
+      t.querySelector('span').textContent = 'Kirim gambar (' + files.length + ')';
     }
   }
 
@@ -5860,7 +5877,7 @@ function layarFormListing(isi, p) {
 
   const komisi = bidangTeks('fLKomisi', 'Kalau terjual', 'Boleh kosong', v.komisi_kesepakatan, { autocomplete: 'off', maxlength: '80', placeholder: 'Contoh: 50:50' });
   const komisiSewa = bidangTeks('fLKomisiSewa', 'Kalau tersewa', 'Boleh kosong', v.komisi_sewa, { autocomplete: 'off', maxlength: '80', placeholder: 'Contoh: 1 bulan sewa' });
-  const catatan = bidangTeks('fLCatatan', 'Deskripsi', 'Ikut dikirim saat Bagikan gambar', v.catatan, { maxlength: '1000', placeholder: '• Rumah hook\n• Dekat stasiun' }, true);   // 5.16: dulu Catatan
+  const catatan = bidangTeks('fLCatatan', 'Deskripsi', 'Ikut dikirim lewat Kirim keterangan', v.catatan, { maxlength: '1000', placeholder: '• Rumah hook\n• Dekat stasiun' }, true);   // 5.16: dulu Catatan
   pasangPoin(catatan.isian);
   pasangRapi(catatan.isian, rapiKalimat_);
 
