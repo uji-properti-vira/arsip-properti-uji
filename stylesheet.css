@@ -1245,3 +1245,12 @@ body.layar-masuk .isi { max-width: none; padding: 0; }
 .antre-baris p { margin: 0; overflow-wrap: anywhere; }
 .antre-baris.gagal { border-color: var(--gagal-garis); background: var(--gagal-latar); color: var(--gagal-teks); }
 .info-versi { text-align: center; margin: 12px 0 0; }   /* 5.16 */
+/* 5.17: Bagikan dua langkah (keterangan, lalu foto per 10) */
+.tumpuk-kecil { display: grid; gap: 8px; }
+.tumpuk-kecil > p { margin: 0; }
+.langkah-kirim { font-size: 14px; font-weight: 600; color: var(--redup); letter-spacing: .04em; }
+.jejak-kirim { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.jejak-kirim:empty { display: none; }
+.jejak { font-size: 14px; padding: 4px 12px; border-radius: 9999px; background: var(--abu); color: var(--batal-teks); }
+.jejak.sudah { background: var(--deal-latar); color: var(--deal-teks); }
+.jejak.kini { background: #1E7A4C; color: #fff; }

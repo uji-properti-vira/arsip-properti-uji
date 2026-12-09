@@ -97,7 +97,7 @@ const CONFIG = {
   IDENTITAS_WA: 'Puji Tan - GP Kemang',   // cara memperkenalkan diri ke agen atau broker lain
   SEBUTAN_PEMBELI: 'investor properti',   // dipakai kalau pesannya tidak ditujukan ke satu orang tertentu
   FOTO_PER_HALAMAN: 6,        // foto per halaman di layar Bagikan (2 kolom x 3 baris)
-  VERSI: '5.16',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
+  VERSI: '5.17',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
   VERSI_SERVER_MIN: '3.1'     // versi Code.gs yang dibutuhkan tampilan ini
 };
 
@@ -121,6 +121,7 @@ const PROGRES_PROP = ['Tersedia', 'Negosiasi', 'Deal', 'Sold', 'Batal', 'Agen la
 const STATUS_BELI = ['Mencari', 'Sudah dapat', 'Tidak lanjut'];
 const FOTO_BATCH_MAKS = 20;   // paling banyak foto dalam satu kali simpan
 const BAGIKAN_FOTO_MAKS = 10; // paling banyak foto dalam satu kiriman WhatsApp
+const BAGIKAN_PILIH_MAKS = 30; // 5.16: boleh pilih sampai 30; dikirim bertahap per 10 (tombol Kirim berlanjut)
 const SESI_MAKS_MS = 14 * 24 * 60 * 60 * 1000;   // sama dengan SESI_MAKS_HARI di Code.gs
 
 /* ── Keadaan aplikasi (hanya di memori halaman) ───────────── */
@@ -7090,9 +7091,15 @@ function layarBagikan(isi, p) {
 
   const statusSiap = el('p', { class: 'kecil redup', 'aria-live': 'polite' });
   const kisi = el('div', { class: 'kisi-foto' });
-  const tombolKirim = tombol('tombol-wa', ikonWa('putih'), 'Kirim ke WhatsApp', kirim);
+  // 5.17: keterangan dan foto dikirim terpisah. WhatsApp menempelkan tulisan ke SETIAP foto bila dikirim bersamaan.
+  const tombolKet = tombol('tombol-wa', ikonWa('putih'), 'Kirim keterangan', kirimKeterangan);
+  const tandaKet = el('p', { class: 'kecil teks-hijau tengah-teks tersembunyi', text: '✓ Sudah dibuka di WhatsApp' });
+  const tombolKirim = tombol('tombol-wa', ikonWa('putih'), 'Kirim foto', kirim);
+  const jejakKirim = el('div', { class: 'jejak-kirim' });
+  const ketLanjut = el('p', { class: 'kecil redup tengah-teks tersembunyi', text: 'Setelah terkirim, tekan lagi untuk bagian berikutnya.' });
+  const blokFoto = el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 2' }), tombolKirim, jejakKirim, ketLanjut);
   const wadahChat = el('div');
-  const tombolSalin = tombol('tombol-kedua', 'salin', 'Salin teks saja', salin);
+  const tombolSalin = tombol('tombol-kedua tombol-kecil', 'salin', 'Salin keterangan', salin);
 
   let halamanFoto = 0;
   const navFoto = el('div', { class: 'nav-foto tersembunyi' });
@@ -7118,8 +7125,8 @@ function layarBagikan(isi, p) {
         ikon('gambar'), el('span', { class: 'centang-foto' }, ikon('centang')));
       pasangMini(b, x.d.id_dokumen);
       b.addEventListener('click', function () {
-        if (!x.pilih && jumlahPilih() >= BAGIKAN_FOTO_MAKS) {
-          tampilBanner(wb, { jenis: 'waspada', judul: 'Paling banyak ' + BAGIKAN_FOTO_MAKS + ' foto sekali kirim', pesan: 'Matikan foto lain dulu.' });
+        if (!x.pilih && jumlahPilih() >= BAGIKAN_PILIH_MAKS) {
+          tampilBanner(wb, { jenis: 'waspada', judul: 'Paling banyak ' + BAGIKAN_PILIH_MAKS + ' foto', pesan: 'Matikan foto lain dulu.' });
           return;
         }
         x.pilih = !x.pilih;
@@ -7137,8 +7144,8 @@ function layarBagikan(isi, p) {
     const penjual = cariKlien(x.pr.id_klien);
     return kotakCentang((x.d.judul || x.d.jenis) + (props.length > 1 ? ' · ' + x.pr.nama_properti : ''), 'Difoto ' + formatTanggal(x.d.dibuat_pada), false, async function (v) {
       if (v) {
-        if (jumlahPilih() >= BAGIKAN_FOTO_MAKS) {
-          tampilBanner(wb, { jenis: 'waspada', judul: 'Paling banyak ' + BAGIKAN_FOTO_MAKS + ' foto sekali kirim', pesan: 'Matikan foto lain dulu.' });
+        if (jumlahPilih() >= BAGIKAN_PILIH_MAKS) {
+          tampilBanner(wb, { jenis: 'waspada', judul: 'Paling banyak ' + BAGIKAN_PILIH_MAKS + ' foto', pesan: 'Matikan foto lain dulu.' });
           return false;
         }
         const k = untuk();
@@ -7163,7 +7170,9 @@ function layarBagikan(isi, p) {
     daftarDok,
     el('div', { class: 'bidang jarak-atas' }, el('label', { class: 'label', for: 'bTeks' }, el('span', { text: 'Keterangan' }), el('span', { class: 'keterangan', text: 'Boleh diubah' })), teks,
       el('p', { class: 'kecil redup', text: 'Alamat lengkap dan komisi tidak dimasukkan. Tambahkan sendiri bila perlu.' })),
-    el('div', { class: 'tumpuk' }, statusSiap, tombolKirim, wadahChat, tombolSalin)]);
+    el('div', { class: 'tumpuk' }, statusSiap,
+      el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 1' }), tombolKet, tandaKet),
+      blokFoto, el('div', { class: 'tengah-teks jarak-atas-kecil' }, tombolSalin))]);
 
   selUntuk.addEventListener('change', function () {
     gantiParam({ untuk: selUntuk.value });
@@ -7200,7 +7209,7 @@ function layarBagikan(isi, p) {
     try { await Promise.all([pekerja(), pekerja(), pekerja()]); } catch (e) { return; }
     if (nomor !== urutanSiap || S.layar !== st) return;
     statusSiap.textContent = gagal ? gagal + ' foto belum bisa disiapkan (periksa internet). Foto lain tetap bisa dikirim.'
-      : dipilih.length ? dipilih.length + ' foto siap dikirim.' : 'Tidak ada foto dipilih. Hanya keterangan yang dikirim.';
+      : dipilih.length ? dipilih.length + ' foto siap dikirim.' + (dipilih.length > PER_KIRIM ? ' Dikirim bertahap per ' + PER_KIRIM + ': tekan Kirim lagi untuk bagian berikutnya.' : '') : 'Tidak ada foto dipilih. Hanya keterangan yang dikirim.';
     tombolKirim.disabled = false;
   }
 
@@ -7224,24 +7233,48 @@ function layarBagikan(isi, p) {
   function labelKirim(n) {
     const t = tombolKirim.querySelector('span');
     const dari = bagianKirim * PER_KIRIM;
-    t.textContent = n > PER_KIRIM ? 'Kirim foto ' + (dari + 1) + '–' + Math.min(n, dari + PER_KIRIM) + ' dari ' + n + ' ke WhatsApp' : 'Kirim ke WhatsApp';
+    blokFoto.classList.toggle('tersembunyi', !n);
+    t.textContent = n > PER_KIRIM ? 'Kirim foto ' + (dari + 1) + '–' + Math.min(n, dari + PER_KIRIM) + ' dari ' + n : 'Kirim foto (' + n + ')';
+    // Penanda bagian: yang sudah terkirim dicentang, yang berikutnya disorot.
+    kosongkan(jejakKirim);
+    ketLanjut.classList.toggle('tersembunyi', n <= PER_KIRIM);
+    if (n <= PER_KIRIM) return;
+    for (let b = 0; b * PER_KIRIM < n; b++) {
+      const teksB = (b * PER_KIRIM + 1) + '–' + Math.min(n, (b + 1) * PER_KIRIM);
+      jejakKirim.append(el('span', { class: 'jejak' + (b < bagianKirim ? ' sudah' : b === bagianKirim ? ' kini' : ''), text: teksB + (b < bagianKirim ? ' ✓' : '') }));
+    }
+  }
+
+  /** Langkah 1: tulisan saja, sekali. Pembeli terpilih yang punya nomor: langsung ke chat-nya. */
+  function kirimKeterangan() {
+    salinKeClipboard();
+    const k = untuk();
+    const selesai = function () { tandaKet.classList.remove('tersembunyi'); };
+    if (k && k.no_hp) { window.open('https://wa.me/' + keWa(k.no_hp) + '?text=' + encodeURIComponent(teks.value), '_blank', 'noopener'); selesai(); return; }
+    if (navigator.share) {
+      navigator.share({ text: teks.value }).then(selesai).catch(function (e) {
+        if (e && e.name === 'AbortError') return;
+        window.open('https://wa.me/?text=' + encodeURIComponent(teks.value), '_blank', 'noopener'); selesai();
+      });
+      return;
+    }
+    window.open('https://wa.me/?text=' + encodeURIComponent(teks.value), '_blank', 'noopener');
+    selesai();
   }
 
   function kirim() {
     const semua = berkasTerpilih();
     const files = semua.slice(bagianKirim * PER_KIRIM, (bagianKirim + 1) * PER_KIRIM);
-    const pertama = bagianKirim === 0;
-    salinKeClipboard();
+    if (!files.length) { tampilBanner(wb, { jenis: 'waspada', judul: 'Belum ada foto yang siap', pesan: 'Tunggu fotonya selesai disiapkan, atau pilih foto dulu.' }); return; }
     // Menu Bagikan HP harus dibuka langsung saat tombol ditekan (tanpa menunggu apa pun).
-    if (navigator.share && (!files.length || (navigator.canShare && navigator.canShare({ files: files })))) {
-      const data = files.length ? (pertama ? { files: files, text: teks.value } : { files: files }) : { text: teks.value };
-      navigator.share(data).then(function () {
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: files })) {
+      navigator.share({ files: files }).then(function () {
         const lanjut = (bagianKirim + 1) * PER_KIRIM < semua.length;
         if (lanjut) { bagianKirim++; labelKirim(semua.length); }
         else if (semua.length > PER_KIRIM) { bagianKirim = 0; labelKirim(semua.length); }
         tampilBanner(wb, lanjut
           ? { jenis: 'info', judul: 'Bagian ' + bagianKirim + ' sudah dibuka', pesan: 'Setelah terkirim, tekan tombol Kirim lagi untuk foto berikutnya.' }
-          : { jenis: 'sukses', judul: 'Menu Bagikan sudah dibuka', pesan: 'Keterangan juga sudah disalin. Bila tidak ikut terkirim di WhatsApp, tekan lama kolom pesan lalu Tempel.' });
+          : { jenis: 'sukses', judul: 'Semua foto sudah dibuka di WhatsApp', pesan: 'Pastikan keterangan (Langkah 1) juga sudah terkirim.' });
       }).catch(function (e) {
         if (e && e.name === 'AbortError') return;
         cadanganKirim(files);
