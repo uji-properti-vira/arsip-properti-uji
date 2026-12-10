@@ -1,6 +1,7 @@
 /* VERSI UJI — akun virakhususgame@gmail.com */
 /* ============================================================
    ARSIP PROPERTI — Logika tampilan (javascript.js)
+   Versi 5.21 — 10 Desember 2026. Butuh Code.gs 3.8. Baru: gambar Listing maks 10; unggah lebih cepat (semua gambar dikecilkan bersamaan, lalu dikirim per 5 dalam satu kiriman, bukan satu per satu).
    Versi 5.20 — 10 Desember 2026. Baru: Kirim keterangan Listing ikut membawa jenis, lokasi, harga, LT/LB, KT/KM, ukuran tanah, lantai, hadap, sertifikat, perabot (format sama dengan pesan WA properti).
    Versi 5.19 — 10 Desember 2026. Baru: pilihan Watermark logo / Polos saat kirim gambar Listing (logo Gading Pro samar 25%, tanpa nama; gambar asli di server tetap bersih; pilihan diingat).
    Versi 5.18 — 10 Desember 2026. Butuh Code.gs 3.7. Baru: gambar dari agen di Listing bisa sampai 7 (dikecilkan 1280 px, kualitas 0,75 supaya ringan; dimuat 2 sekaligus, yang sudah pernah dibuka diambil dari HP).
@@ -100,8 +101,8 @@ const CONFIG = {
   IDENTITAS_WA: 'Puji Tan - GP Kemang',   // cara memperkenalkan diri ke agen atau broker lain
   SEBUTAN_PEMBELI: 'investor properti',   // dipakai kalau pesannya tidak ditujukan ke satu orang tertentu
   FOTO_PER_HALAMAN: 6,        // foto per halaman di layar Bagikan (2 kolom x 3 baris)
-  VERSI: '5.20',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
-  VERSI_SERVER_MIN: '3.7'     // versi Code.gs yang dibutuhkan tampilan ini
+  VERSI: '5.21',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
+  VERSI_SERVER_MIN: '3.8'     // versi Code.gs yang dibutuhkan tampilan ini
 };
 
 /* ── Daftar tetap ─────────────────────────────────────────── */
@@ -5491,8 +5492,35 @@ function kartuListingCocok(k) {
 
 /* ── Gambar promo listing (dari agen lain; dipakai apa adanya, tanpa watermark) ── */
 
-const GAMBAR_LISTING_MAKS = 7;      // 5.18: dari 3 jadi 7 (harus sama dengan LISTING_GAMBAR_MAKS di Code.gs)
+const GAMBAR_LISTING_MAKS = 10;     // 5.18: 7; 5.21: 10 (harus sama dengan LISTING_GAMBAR_MAKS di Code.gs)
 const GAMBAR_LISTING_MUTU = 0.75;
+const GAMBAR_LISTING_SEKALI = 5;     // 5.21: gambar per kiriman (harus sama dengan LISTING_GAMBAR_SEKALI di Code.gs)
+/** 5.21: kecilkan banyak gambar, 3 sekaligus (HP lama tidak kehabisan memori). Gagal = null. */
+async function kecilkanGambarListing(file) {
+  const hasil = [];
+  let i = 0;
+  const kerja = async function () { while (i < file.length) { const n = i++; hasil[n] = await kecilkanGambar(file[n], CONFIG.FOTO_SISI_MAKS, GAMBAR_LISTING_MUTU).catch(function () { return null; }); } };
+  await Promise.all([kerja(), kerja(), kerja()]);
+  return hasil;
+}
+/** 5.21: kirim gambar (blob) ke listing per 5 sekaligus. ubah(teks) untuk keterangan proses. Hasil: { n, gagal }. */
+async function unggahGambarListingBanyak(idListing, blobList, ubah) {
+  let n = null, gagal = 0, sudah = 0;
+  for (let i = 0; i < blobList.length; i += GAMBAR_LISTING_SEKALI) {
+    const bagian = blobList.slice(i, i + GAMBAR_LISTING_SEKALI);
+    ubah('Mengunggah gambar ' + (sudah + 1) + '–' + (sudah + bagian.length) + ' dari ' + blobList.length + '...');
+    try {
+      const isi = await Promise.all(bagian.map(blobKeBase64));
+      const j = await panggil('unggahGambarListingBanyak', { id_listing: idListing, gambar: isi }, { batas: CONFIG.BATAS_WAKTU_UNGGAH_MS });
+      if (j.ok) { n = j.data.gambar_n; gagal += bagian.length - j.data.masuk; } else gagal += bagian.length;
+    } catch (e) {
+      if (e instanceof GalatSesi) throw e;
+      gagal += bagian.length;
+    }
+    sudah += bagian.length;
+  }
+  return { n: n, gagal: gagal };
+}
 // 5.19: gaya kirim gambar listing ('watermark' atau 'polos'), diingat di HP.
 function gayaKirimListing() { try { return localStorage.getItem('gayaListing') === 'polos' ? 'polos' : 'watermark'; } catch (e) { return 'watermark'; } }
 /** 5.19: tempel logo Gading Pro samar (25%, tanpa nama) di kanan bawah, ukuran ikut lebar gambar. Gagal = gambar asli. */
@@ -5669,20 +5697,15 @@ function bagianGambarListing(l, wb) {
     const file = Array.prototype.slice.call(daftarFile || []).slice(0, GAMBAR_LISTING_MAKS - jumlah());
     if (!file.length) return;
     S.sibuk = true;
-    tampilMemuat('Menyiapkan gambar...');
+    tampilMemuat('Menyiapkan ' + file.length + ' gambar...');
     let gagal = 0;
     try {
-      for (let i = 0; i < file.length; i++) {
-        ubahTeksMemuat('Mengunggah gambar ' + (i + 1) + ' dari ' + file.length + '...');
-        try {
-          const h = await kecilkanGambar(file[i], CONFIG.FOTO_SISI_MAKS, GAMBAR_LISTING_MUTU);
-          const j = await panggil('unggahGambarListing', { id_listing: l.id_listing, nomor: jumlah(), gambar: await blobKeBase64(h.blob) });
-          if (j.ok) catatJumlah(j.data.gambar_n); else gagal++;
-        } catch (e) {
-          if (e instanceof GalatSesi) throw e;
-          gagal++;
-        }
-      }
+      // 5.21: semua dikecilkan bersamaan, lalu dikirim per 5 dalam satu kiriman.
+      const siap = await kecilkanGambarListing(file).then(function (x) { return x.map(function (h) { return h && h.blob; }); });
+      gagal = siap.filter(function (b) { return !b; }).length;
+      const h = await unggahGambarListingBanyak(l.id_listing, siap.filter(Boolean), ubahTeksMemuat);
+      if (h.n !== null) catatJumlah(h.n);
+      gagal += h.gagal;
     } catch (e) { tutupMemuat(); S.sibuk = false; return; }
     tutupMemuat();
     S.sibuk = false;
@@ -5954,12 +5977,8 @@ function layarFormListing(isi, p) {
       const file = Array.prototype.slice.call(masukan.files || []).slice(0, GAMBAR_LISTING_MAKS - gambarBaru.length);
       masukan.value = '';
       let gagal = 0;
-      for (let i = 0; i < file.length; i++) {
-        try {
-          const h = await kecilkanGambar(file[i], CONFIG.FOTO_SISI_MAKS, GAMBAR_LISTING_MUTU);
-          gambarBaru.push({ blob: h.blob, url: URL.createObjectURL(h.blob) });
-        } catch (e) { gagal++; }
-      }
+      const hasil = await kecilkanGambarListing(file);   // 5.21: bersamaan
+      hasil.forEach(function (h) { if (h) gambarBaru.push({ blob: h.blob, url: URL.createObjectURL(h.blob) }); else gagal++; });
       gambarUlangForm();
       if (gagal) umumkan(gagal + ' gambar tidak bisa dibaca dan dilewati.');
     });
@@ -5999,23 +6018,13 @@ function layarFormListing(isi, p) {
 
   /** Mengunggah gambar yang dipilih sesudah listing tersimpan. Hasil: jumlah gambar yang gagal. */
   async function unggahGambarBaru() {
-    let gagal = 0, terunggah = 0;
+    let gagal = 0;
     tampilMemuat('Mengunggah gambar...');
     try {
-      for (let i = 0; i < gambarBaru.length; i++) {
-        ubahTeksMemuat('Mengunggah gambar ' + (i + 1) + ' dari ' + gambarBaru.length + '...');
-        try {
-          const j = await panggil('unggahGambarListing', { id_listing: idListing, nomor: terunggah, gambar: await blobKeBase64(gambarBaru[i].blob) });
-          if (j.ok) {
-            terunggah = j.data.gambar_n;
-            const d = cariListing(idListing);
-            if (d) d.gambar_n = terunggah;
-          } else gagal++;
-        } catch (e) {
-          if (e instanceof GalatSesi) throw e;
-          gagal++;
-        }
-      }
+      const h = await unggahGambarListingBanyak(idListing, gambarBaru.map(function (g) { return g.blob; }), ubahTeksMemuat);   // 5.21: per 5 sekaligus
+      gagal = h.gagal;
+      const d = cariListing(idListing);
+      if (d && h.n !== null) d.gambar_n = h.n;
     } finally { tutupMemuat(); }
     gambarBaru.forEach(function (g) { URL.revokeObjectURL(g.url); });
     return gagal;
