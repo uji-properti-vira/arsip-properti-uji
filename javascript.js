@@ -1,6 +1,7 @@
 /* VERSI UJI — akun virakhususgame@gmail.com */
 /* ============================================================
    ARSIP PROPERTI — Logika tampilan (javascript.js)
+   Versi 5.20 — 10 Desember 2026. Baru: Kirim keterangan Listing ikut membawa jenis, lokasi, harga, LT/LB, KT/KM, ukuran tanah, lantai, hadap, sertifikat, perabot (format sama dengan pesan WA properti).
    Versi 5.19 — 10 Desember 2026. Baru: pilihan Watermark logo / Polos saat kirim gambar Listing (logo Gading Pro samar 25%, tanpa nama; gambar asli di server tetap bersih; pilihan diingat).
    Versi 5.18 — 10 Desember 2026. Butuh Code.gs 3.7. Baru: gambar dari agen di Listing bisa sampai 7 (dikecilkan 1280 px, kualitas 0,75 supaya ringan; dimuat 2 sekaligus, yang sudah pernah dibuka diambil dari HP).
    Versi 5.16 — 9 Desember 2026. Cocok dengan Code.gs 3.6 (tetap jalan di 3.5). Baru: foto dikirim lewat antrean di belakang layar (layar tidak terkunci, penanda di pojok bawah, gagal tidak hilang, tanpa dobel, peringatan sebelum menutup halaman); foto properti disimpan di HP supaya tidak diambil ulang; foto disiapkan 3 sekaligus; kirim ke WhatsApp per 10 foto (tidak lagi jatuh ke unduhan); foto kecil disimpan di server. Sebelumnya (5.15): nomor HP Puji Tan di penutup pesan WA (ke pembeli dan ke rekan agen). Sebelumnya (5.14): isian Perabot (Furnished / Semi furnished / Unfurnished) di properti dan di kebutuhan pembeli; ikut di detail, pesan WA, banner; pencocokan tidak kaku (beda perabot tetap muncul, diberi keterangan). Sebelumnya (5.13): gaya gambar jadi 3 (Banner, Watermark logo samar 25%, Polos) dan pilihan Kirim ke (Pembeli / Rekan agen) yang ikut gaya tapi bisa diganti, plus kotak Pesan yang ikut terkirim. Sebelumnya (5.12): gaya gambar promo jadi Banner Gading Pro dan Polos (untuk agen lain, tanpa tulisan, 4:5, pesan WA untuk rekan agen tanpa data penjual); Watermark lama dihapus. Sebelumnya (5.11): kotak penampil foto tingginya tetap (tombol tidak naik-turun) dan geser foto lebih ringan (foto kecil tampil dulu, foto tajam hanya untuk yang sedang dilihat). Sebelumnya (5.10): dokumen PDF (SHM, PBB, dll.) bisa diunggah, diubah jadi gambar per halaman di HP. Butuh file pdfjs.js dan pdfjs.worker.js di GitHub. Sebelumnya (5.9): foto di rincian properti bisa digeser kiri-kanan. Sebelumnya (5.8): nama agen seragam jadi "Puji Tan" di seluruh aplikasi, sapaan umum jadi "Semangat pagi investor properti!", dan pesan ke agen lain memakai nama dan kantor lengkap. Sebelumnya (5.6): sapaan pesan WhatsApp diperbaiki (gambar promo tidak lagi menyapa penjual) dan foto dikecilkan ke 1280 px supaya unggah lebih ringan. Sebelumnya (5.5): peringatan listing kembar saat menempel dari WhatsApp (tampil di layar yang sama, tanpa pindah halaman). Sebelumnya (5.4): komisi jual dan sewa dipisah di Listing dan di properti klien; foto properti tidak lagi diberi watermark; kolom Kota menerima nama kecamatan; watermark KTP/NPWP/Sertifikat jadi satu baris tulisan besar tanpa nama. Sebelumnya (5.3): gambar promo agen di menu Listing (maks 3, tanpa watermark) dan gaya gambar "Banner Gading Pro" di layar promo. Sebelumnya (5.1): data lama (arsip) tetap muncul di pencarian dengan label Arsip;
@@ -99,7 +100,7 @@ const CONFIG = {
   IDENTITAS_WA: 'Puji Tan - GP Kemang',   // cara memperkenalkan diri ke agen atau broker lain
   SEBUTAN_PEMBELI: 'investor properti',   // dipakai kalau pesannya tidak ditujukan ke satu orang tertentu
   FOTO_PER_HALAMAN: 6,        // foto per halaman di layar Bagikan (2 kolom x 3 baris)
-  VERSI: '5.19',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
+  VERSI: '5.20',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
   VERSI_SERVER_MIN: '3.7'     // versi Code.gs yang dibutuhkan tampilan ini
 };
 
@@ -5709,7 +5710,16 @@ function bagianGambarListing(l, wb) {
     }
   }
 
-  function teksKetListing() { return ['*' + (l.nama || 'Listing') + '*'].concat(poinDeskripsi(l.catatan).slice(1)).join('\n'); }
+  function teksKetListing() {   // 5.20: + data listing (format sama dengan pesan WA properti), lalu deskripsi
+    const gab = function (a) { return a.filter(Boolean).join(' · '); }, b = ['*' + (l.nama || 'Listing') + '*'];
+    if (l.jenis || l.lokasi) b.push((l.jenis ? namaJenis(l.jenis) : 'Properti') + (l.lokasi ? ' di ' + l.lokasi : ''));
+    if (l.harga) b.push((l.tipe === 'dicari' ? '' : l.tawar === 'sewa' ? 'Disewakan ' : 'Dijual ') + hargaListingTeks(l));
+    b.push(gab([l.luas_tanah && 'LT ' + angkaTampil(l.luas_tanah) + ' m²', l.luas_bangunan && 'LB ' + angkaTampil(l.luas_bangunan) + ' m²', l.kamar_tidur && l.kamar_tidur + ' KT', l.kamar_mandi && l.kamar_mandi + ' KM']));
+    b.push(gab([l.panjang_tanah && l.lebar_tanah && 'Tanah ' + angkaTampil(l.panjang_tanah) + ' x ' + angkaTampil(l.lebar_tanah) + ' m', l.lantai && l.lantai + ' lantai']));
+    b.push(gab([l.menghadap && 'Menghadap ' + l.menghadap, l.sertifikat && 'Sertifikat ' + l.sertifikat.replace(/^Lainnya: ?/, ''), l.perabot]));
+    const dp = poinDeskripsi(l.catatan).slice(1);
+    return b.filter(Boolean).concat(dp.length ? [''].concat(dp) : []).join('\n');
+  }
   function kirimKetListing(tanda) {
     const teks = teksKetListing(), selesai = function () { tanda.classList.remove('tersembunyi'); };
     const wa = function () { window.open('https://wa.me/?text=' + encodeURIComponent(teks), '_blank', 'noopener'); selesai(); };
