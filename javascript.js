@@ -1,6 +1,7 @@
 /* VERSI UJI — akun virakhususgame@gmail.com */
 /* ============================================================
    ARSIP PROPERTI — Logika tampilan (javascript.js)
+   Versi 5.22 — 11 Desember 2026. Butuh Code.gs 3.9. Baru: harga promo (harga coret) di Listing Stok: isian di formulir, harga lama dicoret di daftar/rincian, dan di pesan WA ~harga lama~ *harga promo*.
    Versi 5.21 — 10 Desember 2026. Butuh Code.gs 3.8. Baru: gambar Listing maks 10; unggah lebih cepat (semua gambar dikecilkan bersamaan, lalu dikirim per 5 dalam satu kiriman, bukan satu per satu).
    Versi 5.20 — 10 Desember 2026. Baru: Kirim keterangan Listing ikut membawa jenis, lokasi, harga, LT/LB, KT/KM, ukuran tanah, lantai, hadap, sertifikat, perabot (format sama dengan pesan WA properti).
    Versi 5.19 — 10 Desember 2026. Baru: pilihan Watermark logo / Polos saat kirim gambar Listing (logo Gading Pro samar 25%, tanpa nama; gambar asli di server tetap bersih; pilihan diingat).
@@ -101,8 +102,8 @@ const CONFIG = {
   IDENTITAS_WA: 'Puji Tan - GP Kemang',   // cara memperkenalkan diri ke agen atau broker lain
   SEBUTAN_PEMBELI: 'investor properti',   // dipakai kalau pesannya tidak ditujukan ke satu orang tertentu
   FOTO_PER_HALAMAN: 6,        // foto per halaman di layar Bagikan (2 kolom x 3 baris)
-  VERSI: '5.21',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
-  VERSI_SERVER_MIN: '3.8'     // versi Code.gs yang dibutuhkan tampilan ini
+  VERSI: '5.22',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
+  VERSI_SERVER_MIN: '3.9'     // versi Code.gs yang dibutuhkan tampilan ini
 };
 
 /* ── Daftar tetap ─────────────────────────────────────────── */
@@ -5259,9 +5260,16 @@ function daftarBertahap(daftar, buat, wadah) {
 
 function teksCariListing(l) { return norm([l.nama, l.lokasi, l.agen_nama, l.agen_kantor, l.catatan, l.jenis].join(' ')); }
 
+/** 5.22: ada promo yang sah (Stok, lebih kecil dari harga). */
+function promoListing(l) { return l.tipe !== 'dicari' && Number(l.harga_promo) > 0 && Number(l.harga_promo) < Number(l.harga); }
+/** 5.22: harga listing untuk layar; bila promo, harga lama dicoret di atasnya. */
+function hargaListingEl(tag, l) {
+  if (!promoListing(l)) return el(tag, { class: 'listing-harga', text: hargaListingTeks(l) });
+  return el(tag, { class: 'listing-harga harga-promo' }, el('span', { class: 'harga-coret-kecil', text: rupiahPendek(l.harga) }), el('span', { text: hargaListingTeks(l) }));
+}
 function hargaListingTeks(l) {
   if (!l.harga) return l.tipe === 'dicari' ? 'Budget belum ditulis' : 'Harga belum ditulis';
-  const dasar = rupiahPendek(l.harga);
+  const dasar = rupiahPendek(promoListing(l) ? l.harga_promo : l.harga);
   if (l.tipe === 'dicari') return 'Budget s/d ' + dasar;
   return dasar + (l.nego === 'ya' ? ' · nego' : l.nego === 'tidak' ? ' · harga pas' : '');
 }
@@ -5736,7 +5744,7 @@ function bagianGambarListing(l, wb) {
   function teksKetListing() {   // 5.20: + data listing (format sama dengan pesan WA properti), lalu deskripsi
     const gab = function (a) { return a.filter(Boolean).join(' · '); }, b = ['*' + (l.nama || 'Listing') + '*'];
     if (l.jenis || l.lokasi) b.push((l.jenis ? namaJenis(l.jenis) : 'Properti') + (l.lokasi ? ' di ' + l.lokasi : ''));
-    if (l.harga) b.push((l.tipe === 'dicari' ? '' : l.tawar === 'sewa' ? 'Disewakan ' : 'Dijual ') + hargaListingTeks(l));
+    if (l.harga) b.push((l.tipe === 'dicari' ? '' : l.tawar === 'sewa' ? 'Disewakan ' : 'Dijual ') + (promoListing(l) ? '~' + rupiahPendek(l.harga) + '~ ' + hargaListingTeks(l).replace(/^(.*?)( · .*)?$/, '*$1*$2') : hargaListingTeks(l)));   // 5.22: harga coret
     b.push(gab([l.luas_tanah && 'LT ' + angkaTampil(l.luas_tanah) + ' m²', l.luas_bangunan && 'LB ' + angkaTampil(l.luas_bangunan) + ' m²', l.kamar_tidur && l.kamar_tidur + ' KT', l.kamar_mandi && l.kamar_mandi + ' KM']));
     b.push(gab([l.panjang_tanah && l.lebar_tanah && 'Tanah ' + angkaTampil(l.panjang_tanah) + ' x ' + angkaTampil(l.lebar_tanah) + ' m', l.lantai && l.lantai + ' lantai']));
     b.push(gab([l.menghadap && 'Menghadap ' + l.menghadap, l.sertifikat && 'Sertifikat ' + l.sertifikat.replace(/^Lainnya: ?/, ''), l.perabot]));
@@ -5796,7 +5804,7 @@ function kartuListing(l) {
     el('span', { class: 'listing-judul', text: l.nama }),
     l.lokasi ? el('span', { class: 'sub', text: l.lokasi }) : null,
     spesifikasi ? el('span', { class: 'sub', text: spesifikasi }) : null,
-    el('span', { class: 'listing-harga', text: hargaListingTeks(l) }),
+    hargaListingEl('span', l),
     namaAgenListing(l) ? el('span', { class: 'sub', text: 'Agen: ' + namaAgenListing(l) }) : null,
     el('span', { class: 'sub' + (umurListingHari(l) >= 30 ? ' sub-lama' : ''), text: teksUmurListing(l) + (umurListingHari(l) >= 30 && !listingSelesai(l) ? '. Hapus kalau sudah tidak berlaku.' : '') }),
     el('span', { class: 'baris-chip' }, chip(l.status || 'Baru', l.status || 'Baru'), labelDesakListing(l) ? chip('desak', labelDesakListing(l)) : null, cocok));
@@ -5820,7 +5828,7 @@ function kartuKembar(d, aksiSama, aksiBeda) {
       el('span', { class: 'listing-judul', text: l.nama }),
       l.lokasi ? el('span', { class: 'sub', text: l.lokasi }) : null,
       spesifikasi ? el('span', { class: 'sub', text: spesifikasi }) : null,
-      el('span', { class: 'listing-harga', text: hargaListingTeks(l) }),
+      hargaListingEl('span', l),
       agen ? el('span', { class: 'sub', text: 'Agen: ' + agen }) : null,
       el('span', { class: 'sub', text: 'Dimasukkan ' + (d.dibuat_pada ? formatTanggal(d.dibuat_pada) : 'sebelumnya') + ' · ' + (l.status || 'Baru') })),
     tombol('tombol-kedua', 'silang', 'Ya, sama. Tidak jadi simpan', aksiSama),
@@ -5857,7 +5865,7 @@ function dialogTempel(awal) {
 
 const ISIAN_LISTING_KOSONG = {
   tipe: 'stok', nama: '', jenis: '', tawar: '', lokasi: '', luas_tanah: '', luas_bangunan: '', panjang_tanah: '', lebar_tanah: '', lantai: '', kamar_tidur: '', kamar_mandi: '',
-  sertifikat: '', menghadap: '', harga: '', nego: '', agen_nama: '', agen_kantor: '', agen_hp: '', komisi_kesepakatan: '', komisi_sewa: '', catatan: ''
+  sertifikat: '', menghadap: '', harga: '', nego: '', harga_promo: '', agen_nama: '', agen_kantor: '', agen_hp: '', komisi_kesepakatan: '', komisi_sewa: '', catatan: ''
 };
 
 function layarFormListing(isi, p) {
@@ -5905,6 +5913,7 @@ function layarFormListing(isi, p) {
   const tipe = kuning(grupPilihan('Ini listing apa?', '', [{ nilai: 'stok', label: 'Stok' }, { nilai: 'dicari', label: 'Dicari' }], v.tipe, function (t) {
     harga.wadah.querySelector('.label span').textContent = labelHarga(t);
     tawar.wadah.querySelector('.label span').textContent = t === 'dicari' ? 'Mau beli atau sewa?' : 'Dijual atau disewakan?';
+    promo.wadah.classList.toggle('tersembunyi', t === 'dicari');   // 5.22: promo hanya untuk Stok
   }), 'tipe');
   const tawar = kuning(grupPilihan(v.tipe === 'dicari' ? 'Mau beli atau sewa?' : 'Dijual atau disewakan?', 'Boleh kosong', [{ nilai: 'jual', label: v.tipe === 'dicari' ? 'Beli' : 'Dijual' }, { nilai: 'sewa', label: v.tipe === 'dicari' ? 'Sewa' : 'Disewakan' }], v.tawar || null, null, true), 'tawar');
   const nama = kuning(bidangTeks('fLNama', 'Judul', 'Wajib', rapiJudul_(v.nama, false), { autocomplete: 'off', maxlength: '120', placeholder: 'Contoh: Rumah Onyx Boulevard' }), 'nama');
@@ -5922,6 +5931,9 @@ function layarFormListing(isi, p) {
   }, true), 'jenis');
 
   harga = kuning(bidangRupiah('fLHarga', labelHarga(v.tipe), 'Boleh kosong', v.harga), 'harga');
+  const promo = blokPromo('lst', 'Ada harga promo', function () { return harga.nilai(); }, v.harga_promo || '');   // 5.22
+  promo.wadah.classList.toggle('tersembunyi', v.tipe === 'dicari');
+  harga.isian.addEventListener('input', function () { promo.segarkan(); });
   const nego = grupPilihan('Nego?', 'Boleh kosong', [{ nilai: 'ya', label: 'Bisa nego' }, { nilai: 'tidak', label: 'Harga pas' }], v.nego || null, null, true);
 
   const lt = kuning(bidangAngka('fLLt', 'Luas tanah', 'm²', v.luas_tanah, true), 'luas_tanah');
@@ -5989,7 +6001,7 @@ function layarFormListing(isi, p) {
   }
 
   const tombolSimpan = tombol('tombol-utama', 'centang', 'Simpan listing', function () { simpan(); });
-  isi.append(tipe.wadah, nama.wadah, jenis.wadah, jenisTeks.wadah, tawar.wadah, lokasi.wadah, harga.wadah, nego.wadah,
+  isi.append(tipe.wadah, nama.wadah, jenis.wadah, jenisTeks.wadah, tawar.wadah, lokasi.wadah, harga.wadah, promo.wadah, nego.wadah,
     el('div', { class: 'baris-2' }, lt.wadah, lb.wadah),
     el('div', { class: 'baris-2' }, pj.wadah, le.wadah),
     el('div', { class: 'baris-3' }, lantai.wadah, kt.wadah, km.wadah),
@@ -6046,6 +6058,7 @@ function layarFormListing(isi, p) {
     const teksSert = rapiJudul_(sertTeks.isian.value, false);
     if (sert.nilai() === 'Lainnya' && !teksSert) tandai(sertTeks, 'Ketik jenis sertifikatnya.');
     [lt, lb, pj, le, lantai, kt, km].forEach(function (g) { if (!g.periksa()) pertama = pertama || g; });
+    if (tipe.nilai() === 'stok' && !promo.periksa()) pertama = pertama || { fokus: function () {} };   // 5.22: pesan dan fokus diurus blokPromo
     if (pertama) {
       if (pertama.fokus) pertama.fokus(); else pertama.isian.focus();
       umumkan('Ada isian yang perlu diperbaiki.');
@@ -6057,7 +6070,7 @@ function layarFormListing(isi, p) {
       tawar: tawar.nilai() || '', lokasi: lokasi.nilai(),
       luas_tanah: lt.nilai(), luas_bangunan: lb.nilai(), panjang_tanah: pj.nilai(), lebar_tanah: le.nilai(), lantai: lantai.nilai(), kamar_tidur: kt.nilai(), kamar_mandi: km.nilai(),
       sertifikat: !sert.nilai() ? '' : sert.nilai() === 'Lainnya' ? 'Lainnya: ' + teksSert : sert.nilai(),
-      menghadap: hadap.nilai() || '', harga: harga.nilai(), nego: nego.nilai() || '',
+      menghadap: hadap.nilai() || '', harga: harga.nilai(), nego: nego.nilai() || '', harga_promo: tipe.nilai() === 'stok' ? promo.nilai() : '',
       agen_nama: rapiNama_(agenNama.isian.value), agen_kantor: agenKantor.isian.value.trim(), agen_hp: hp,
       komisi_kesepakatan: komisi.isian.value.trim(), komisi_sewa: komisiSewa.isian.value.trim(), status: ubah ? (lama.status || 'Baru') : 'Baru',
       catatan: rapiKalimat_(catatan.isian.value)
@@ -6125,7 +6138,7 @@ function layarDetailListing(isi, p) {
   isi.append(el('div', { class: 'kartu' },
     el('h2', { class: 'listing-judul', text: l.nama }),
     l.lokasi ? el('p', { class: 'redup', text: l.lokasi }) : null,
-    el('p', { class: 'listing-harga', text: hargaListingTeks(l) }),
+    hargaListingEl('p', l),
     spesifikasi ? el('p', { class: 'redup', text: spesifikasi }) : null,
     l.catatan ? el('p', { class: 'pre-line kecil', text: l.catatan }) : null,
     el('p', { class: 'kecil' + (umurListingHari(l) >= 30 ? ' sub-lama' : ' redup'), text: teksUmurListing(l) + (umurListingHari(l) >= 30 && !listingSelesai(l) ? '. Hapus kalau sudah tidak berlaku.' : '') }),

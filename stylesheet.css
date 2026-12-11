@@ -1254,3 +1254,7 @@ body.layar-masuk .isi { max-width: none; padding: 0; }
 .jejak { font-size: 14px; padding: 4px 12px; border-radius: 9999px; background: var(--abu); color: var(--batal-teks); }
 .jejak.sudah { background: var(--deal-latar); color: var(--deal-teks); }
 .jejak.kini { background: #1E7A4C; color: #fff; }
+
+/* 5.22: harga coret di Listing */
+.listing-harga.harga-promo { margin: 0; }
+.listing-harga .harga-coret-kecil { display: block; font-size: 13px; font-weight: 600; color: var(--redup); text-decoration: line-through; }
