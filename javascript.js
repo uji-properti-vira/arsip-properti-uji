@@ -1,6 +1,7 @@
 /* VERSI UJI — akun virakhususgame@gmail.com */
 /* ============================================================
    ARSIP PROPERTI — Logika tampilan (javascript.js)
+   Versi 5.23 — 13 Desember 2026. Butuh Code.gs 4.0. Baru: gaya gambar Listing jadi Banner / Watermark / Polos (awal Polos, dipilih saat kirim; Banner di gambar pertama atau semua), disiapkan di belakang layar 2 sekaligus; menu Pesan penutup (4 kotak: Klien ke Pembeli, Klien ke Rekan agen, Listing Stok, Listing Dicari) yang bisa diubah sendiri, disimpan di server.
    Versi 5.22 — 11 Desember 2026. Butuh Code.gs 3.9. Baru: harga promo (harga coret) di Listing Stok: isian di formulir, harga lama dicoret di daftar/rincian, dan di pesan WA ~harga lama~ *harga promo*.
    Versi 5.21 — 10 Desember 2026. Butuh Code.gs 3.8. Baru: gambar Listing maks 10; unggah lebih cepat (semua gambar dikecilkan bersamaan, lalu dikirim per 5 dalam satu kiriman, bukan satu per satu).
    Versi 5.20 — 10 Desember 2026. Baru: Kirim keterangan Listing ikut membawa jenis, lokasi, harga, LT/LB, KT/KM, ukuran tanah, lantai, hadap, sertifikat, perabot (format sama dengan pesan WA properti).
@@ -102,8 +103,8 @@ const CONFIG = {
   IDENTITAS_WA: 'Puji Tan - GP Kemang',   // cara memperkenalkan diri ke agen atau broker lain
   SEBUTAN_PEMBELI: 'investor properti',   // dipakai kalau pesannya tidak ditujukan ke satu orang tertentu
   FOTO_PER_HALAMAN: 6,        // foto per halaman di layar Bagikan (2 kolom x 3 baris)
-  VERSI: '5.22',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
-  VERSI_SERVER_MIN: '3.9'     // versi Code.gs yang dibutuhkan tampilan ini
+  VERSI: '5.23',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
+  VERSI_SERVER_MIN: '4.0'     // versi Code.gs yang dibutuhkan tampilan ini
 };
 
 /* ── Daftar tetap ─────────────────────────────────────────── */
@@ -1910,10 +1911,11 @@ async function buatGambarBanner(pr, idFoto, pilih) {
   const butuh = 62 + (area ? 40 : 0) + (pilih.harga && harga ? (adaPromo ? 44 : 0) + 72 : 0) + (barisSpek.length ? 44 + 38 * (barisSpek.length - 1) + 10 : 0) + 18;
   const yFoto = Math.max(440, Math.min(pilih.agen ? 800 : 960, (pilih.agen ? yHub : H - 60) - butuh));
 
-  const x = await ambilFotoBanner(idFoto);
+  const dariBlob = idFoto instanceof Blob;   // 5.23: gambar listing (Blob) atau foto properti (kode dokumen)
+  const x = dariBlob ? { url: URL.createObjectURL(idFoto) } : await ambilFotoBanner(idFoto);
   const img = new Image();
   img.src = x.url;
-  await img.decode();
+  try { await img.decode(); } finally { if (dariBlob) URL.revokeObjectURL(x.url); }
   const iw = img.naturalWidth, ih = img.naturalHeight;
   const rasio = iw / ih, rasioArea = W / yFoto;
   const hilang = rasio >= rasioArea ? 1 - rasioArea / rasio : 1 - rasio / rasioArea;   // bagian foto yang terpotong bila dipenuhkan
@@ -2221,6 +2223,7 @@ const LAYAR = {
   promo: layarPromo,
   dihapus: layarDihapus,
   rapikanArea: layarRapikanArea,
+  penutup: layarPenutup,   // 5.23
   tanpaInternet: layarTanpaInternet
 };
 
@@ -2292,6 +2295,7 @@ function pasangNav(aktif) {
     el('div', { class: 'sisi-bawah' },
       itemSisi('sampah', 'Baru dihapus', function () { buka('dihapus', {}); }, aktif === 'dihapus'),
       itemSisi('area', 'Rapikan area', function () { buka('rapikanArea', {}); }, aktif === 'rapikanArea'),
+      itemSisi('pesan', 'Pesan penutup', function () { buka('penutup', {}); }, aktif === 'penutup'),
       itemSisi('keluar', 'Keluar', keluar, false)));
   document.body.classList.add('ada-nav');
 }
@@ -2992,6 +2996,7 @@ function layarBeranda(isi) {
     el('div', { class: 'daftar' },
       [['sampah', 'Baru dihapus', 'Pulihkan data yang terhapus (30 hari)', function () { buka('dihapus', {}); }],
        ['area', 'Rapikan area', 'Satukan area yang ejaannya berbeda', function () { buka('rapikanArea', {}); }],
+       ['pesan', 'Pesan penutup', 'Ubah kalimat penutup pesan WhatsApp', function () { buka('penutup', {}); }],
        ['perangkat', 'Keluar dari semua HP', 'Bila HP hilang atau dipinjam orang', keluarSemua]].map(function (x) {
         return el('button', { type: 'button', class: 'baris', onclick: x[3] },
           el('span', { class: 'ubin-ikon' }, ikon(x[0])),
@@ -5530,7 +5535,16 @@ async function unggahGambarListingBanyak(idListing, blobList, ubah) {
   return { n: n, gagal: gagal };
 }
 // 5.19: gaya kirim gambar listing ('watermark' atau 'polos'), diingat di HP.
-function gayaKirimListing() { try { return localStorage.getItem('gayaListing') === 'polos' ? 'polos' : 'watermark'; } catch (e) { return 'watermark'; } }
+function gayaKirimListing() { try { const g = localStorage.getItem('gayaListing2'); return g === 'banner' || g === 'watermark' ? g : 'polos'; } catch (e) { return 'polos'; } }   // 5.23: awal Polos
+function bannerListingSemua() { try { return localStorage.getItem('bannerListing') === 'semua'; } catch (e) { return false; } }
+/** 5.23: listing dibentuk seperti properti supaya banner menu klien bisa dipakai. */
+function propDariListing(l) {
+  const sewa = l.tawar === 'sewa', promo = promoListing(l) ? l.harga_promo : '';
+  return { nama_properti: l.nama, area: l.lokasi, jenis: l.jenis, dijual: !sewa, disewakan: sewa,
+    harga_jual: sewa ? '' : l.harga, harga_jual_promo: sewa ? '' : promo, harga_sewa: sewa ? l.harga : '', harga_sewa_promo: sewa ? promo : '', satuan_sewa: 'tahun',
+    luas_tanah: l.luas_tanah, luas_bangunan: l.luas_bangunan, kamar_tidur: l.kamar_tidur, kamar_mandi: l.kamar_mandi,
+    menghadap: l.menghadap, sertifikat: l.sertifikat, carport: '', listrik_va: '', perabot: l.perabot || '' };
+}
 /** 5.19: tempel logo Gading Pro samar (25%, tanpa nama) di kanan bawah, ukuran ikut lebar gambar. Gagal = gambar asli. */
 async function markaLogoListing(b) {
   try {
@@ -5614,9 +5628,24 @@ function lihatGambarBesar(src) {
 function bagianGambarListing(l, wb) {
   const wadah = el('div', { class: 'gambar-listing' });
   const st = S.layar;
-  let blobs = [], marka = [];   // 5.19: marka = gambar ber-watermark yang disiapkan lebih dulu
+  let blobs = [], olahan = {}, antre = [], jalan = 0, gen = 0;   // 5.23: gambar ber-gaya disiapkan di belakang layar, 2 sekaligus
   const jumlah = function () { return jumlahGambarListing(l); };
-  const siapkanMarka = function (i) { if (blobs[i] && !marka[i]) markaLogoListing(blobs[i]).then(function (x) { if (blobs[i]) marka[i] = x; }); };
+  const gayaUntuk = function (i) { const g = gayaKirimListing(); return g === 'polos' || (g === 'banner' && i > 0 && !bannerListingSemua()) ? '' : g; };
+  const hasilUntuk = function (i) { const g = gayaUntuk(i), v = g && olahan[g + '|' + i]; return v instanceof Blob ? v : blobs[i]; };
+  const belumSiap = function () { return blobs.some(function (b, i) { const g = gayaUntuk(i), v = g && olahan[g + '|' + i]; return b && g && !(v instanceof Blob || v === false); }); };
+  const pompa = function () {
+    while (jalan < 2 && antre.length) {
+      const k = antre.shift(), p = k.split('|'), i = Number(p[1]), gn = gen;
+      jalan++;
+      (p[0] === 'banner' ? buatGambarBanner(propDariListing(l), blobs[i], { harga: true, spek: true, agen: true }) : markaLogoListing(blobs[i]))
+        .then(function (x) { if (gn === gen) olahan[k] = x || false; }, function () { if (gn === gen) olahan[k] = false; })
+        .then(function () { jalan--; pompa(); });
+    }
+  };
+  const siapkan = function () {
+    blobs.forEach(function (b, i) { const g = gayaUntuk(i), k = g + '|' + i; if (b && g && !(k in olahan)) { olahan[k] = null; antre.push(k); } });
+    pompa();
+  };
   const catatJumlah = function (n) {
     l.gambar_n = n || '';
     l.diubah_pada = waktuSekarangTeks();   // 5.16: kunci simpanan gambar di HP ikut berganti
@@ -5637,7 +5666,7 @@ function bagianGambarListing(l, wb) {
 
   function gambarUlang() {
     kosongkan(wadah);
-    blobs = []; marka = [];
+    blobs = []; olahan = {}; antre = []; gen++;
     const n = jumlah();
     const kisi = el('div', { class: 'gambar-kisi' + (n ? '' : ' tersembunyi') });
     const kotak = [];
@@ -5657,13 +5686,19 @@ function bagianGambarListing(l, wb) {
     const tombolKetL = tombol('tombol-wa', ikonWa('putih'), 'Kirim keterangan', function () { kirimKetListing(tandaKetL); });
     const tandaKetL = el('p', { class: 'kecil teks-hijau tengah-teks tersembunyi', text: '✓ Sudah dibuka di WhatsApp' });
     const tombolGbr = n ? tombol('tombol-wa', ikonWa('putih'), 'Kirim gambar (' + n + ')', function () { bagikan(tombolGbr); }) : null;
+    const pilihBanner = grupPilihan('Banner dipasang di', '', [{ nilai: 'pertama', label: 'Gambar pertama' }, { nilai: 'semua', label: 'Semua gambar' }], bannerListingSemua() ? 'semua' : 'pertama', function (v) {
+      try { localStorage.setItem('bannerListing', v || 'pertama'); } catch (e) { /* tidak apa-apa */ }
+      siapkan();
+    });
+    pilihBanner.wadah.classList.toggle('tersembunyi', gayaKirimListing() !== 'banner');
     const tombolBagi = el('div', { class: 'tumpuk jarak-atas-kecil' },
       el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 1' }), tombolKetL, tandaKetL),
       tombolGbr ? el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 2' }),
-        grupPilihan('Gaya gambar', 'Watermark: logo Gading Pro samar, tanpa nama', [{ nilai: 'watermark', label: 'Watermark' }, { nilai: 'polos', label: 'Polos' }], gayaKirimListing(), function (g) {
-          try { localStorage.setItem('gayaListing', g || 'watermark'); } catch (e) { /* tidak apa-apa */ }
-          if (gayaKirimListing() === 'watermark') blobs.forEach(function (b, i) { siapkanMarka(i); });
-        }).wadah, tombolGbr) : null,
+        grupPilihan('Gaya gambar', 'Dipilih saat kirim; gambar asli tetap bersih', [{ nilai: 'banner', label: 'Banner' }, { nilai: 'watermark', label: 'Watermark' }, { nilai: 'polos', label: 'Polos' }], gayaKirimListing(), function (g) {
+          try { localStorage.setItem('gayaListing2', g || 'polos'); } catch (e) { /* tidak apa-apa */ }
+          pilihBanner.wadah.classList.toggle('tersembunyi', gayaKirimListing() !== 'banner');
+          siapkan();
+        }, false, 'baris-3').wadah, pilihBanner.wadah, tombolGbr) : null,
       el('div', { class: 'tengah-teks' }, tombol('tombol-kedua tombol-kecil', 'salin', 'Salin keterangan', function () {
         try { navigator.clipboard.writeText(teksKetListing()); } catch (e) { /* abaikan */ }
         tampilBanner(wb, { jenis: 'sukses', judul: 'Keterangan disalin', pesan: 'Tempel di WhatsApp atau aplikasi lain.' });
@@ -5687,7 +5722,7 @@ function bagianGambarListing(l, wb) {
           if (S.layar !== st) return;
           if (j.ok) {
             blobs[i] = b;
-            if (gayaKirimListing() === 'watermark') siapkanMarka(i);
+            siapkan();
             const u = URL.createObjectURL(b);
             kotak[i].img.src = u;
             kotak[i].img.onclick = function () { lihatGambarBesar(u); };
@@ -5749,7 +5784,7 @@ function bagianGambarListing(l, wb) {
     b.push(gab([l.panjang_tanah && l.lebar_tanah && 'Tanah ' + angkaTampil(l.panjang_tanah) + ' x ' + angkaTampil(l.lebar_tanah) + ' m', l.lantai && l.lantai + ' lantai']));
     b.push(gab([l.menghadap && 'Menghadap ' + l.menghadap, l.sertifikat && 'Sertifikat ' + l.sertifikat.replace(/^Lainnya: ?/, ''), l.perabot]));
     const dp = poinDeskripsi(l.catatan).slice(1);
-    return b.filter(Boolean).concat(dp.length ? [''].concat(dp) : []).join('\n');
+    return b.filter(Boolean).concat(dp.length ? [''].concat(dp) : [], ['', penutup(l.tipe === 'dicari' ? 'dicari' : 'stok')]).join('\n');   // 5.23: + penutup
   }
   function kirimKetListing(tanda) {
     const teks = teksKetListing(), selesai = function () { tanda.classList.remove('tersembunyi'); };
@@ -5762,21 +5797,20 @@ function bagianGambarListing(l, wb) {
     const ada = blobs.filter(Boolean);
     if (!ada.length) { umumkan('Gambar belum selesai dimuat.'); return; }
     const dasar = (l.nama || 'Listing').replace(/[^\w\- ]+/g, '').trim();
-    const pakaiMarka = gayaKirimListing() === 'watermark';
-    // 5.19: menu bagikan harus dibuka langsung setelah diketuk (iPhone menolak bila ada jeda), jadi watermark disiapkan dulu.
-    if (pakaiMarka && blobs.some(function (b, i) { return b && !marka[i]; })) {
+    // 5.19/5.23: menu bagikan harus dibuka langsung setelah diketuk (iPhone menolak bila ada jeda), jadi gaya disiapkan dulu.
+    if (belumSiap()) {
       t.disabled = true;
-      t.querySelector('span').textContent = 'Memasang watermark...';
-      blobs.forEach(function (b, i) { siapkanMarka(i); });
+      t.querySelector('span').textContent = gayaKirimListing() === 'banner' ? 'Menyiapkan banner...' : 'Memasang watermark...';
+      siapkan();
       const tunggu = setInterval(function () {
-        if (blobs.some(function (b, i) { return b && !marka[i]; })) return;
+        if (belumSiap()) return;
         clearInterval(tunggu);
         t.disabled = false;
         t.querySelector('span').textContent = 'Siap, ketuk lagi untuk kirim';
       }, 200);
       return;
     }
-    const siap = pakaiMarka ? blobs.map(function (b, i) { return b && marka[i]; }).filter(Boolean) : ada;
+    const siap = blobs.map(function (b, i) { return b && hasilUntuk(i); }).filter(Boolean);
     t.disabled = true;
     t.querySelector('span').textContent = 'Membuka menu...';
     let files = [];
@@ -7075,13 +7109,27 @@ function unduhBlob(url, nama) {
 
 function lepasBagikan() { /* foto besar tetap di memori sementara untuk dipakai lagi */ }
 
+/* 5.23: kalimat penutup pesan WA. Kosong di server = teks bawaan di bawah. */
+const PENUTUP_INFO = [
+  ['pembeli', 'Menu Klien: kirim ke Pembeli', 'Dipakai saat mengirim properti klien ke calon pembeli.'],
+  ['rekan', 'Menu Klien: kirim ke Rekan agen', 'Dipakai saat mengirim properti klien ke sesama agen (co-broke).'],
+  ['stok', 'Listing Stok', 'Dipakai saat mengirim listing Stok (properti dari agen lain yang dijual/disewakan).'],
+  ['dicari', 'Listing Dicari', 'Dipakai saat mengirim listing Dicari (permintaan pembeli dari agen lain).']
+];
+function penutupBawaan(k) {
+  const kaki = '\n' + CONFIG.IDENTITAS_WA + '\n' + CONFIG.NO_HP_PEMILIK;
+  return k === 'pembeli' ? 'Info dan jadwal survei hubungi' + kaki
+    : k === 'dicari' ? 'Kalau ada yang cocok, tolong kabari saya ya. Terima kasih.' + kaki
+    : 'Kalau ada pembeli yang cocok, tolong kabari saya ya. Terima kasih.' + kaki;
+}
+function penutup(k) { const p = S.data && S.data.penutup; return (p && String(p[k] || '').trim()) || penutupBawaan(k); }
+
 /** 5.12: pesan untuk sesama agen (co-broke). Isi properti sama dengan pesan promo, tanpa data penjual dan komisi. */
 function teksCobroke(pr) {
   const isi = teksPromosi([pr], null).split('\n');
   isi[0] = 'Halo rekan agen, saya ' + CONFIG.IDENTITAS_WA + '. Ada listing berikut:';
-  isi.splice(isi.length - 3, 3, 'Kalau ada pembeli yang cocok, tolong kabari saya ya. Terima kasih.');   // 3 baris penutup pembeli diganti
-  isi.push(CONFIG.IDENTITAS_WA, CONFIG.NO_HP_PEMILIK);   // 5.15
-  return isi.join('\n');
+  const n = penutup('pembeli').split('\n').length;   // 5.23: penutup pembeli diganti penutup rekan agen
+  return isi.slice(0, isi.length - n).concat(penutup('rekan').split('\n')).join('\n');
 }
 
 /** 5.16: deskripsi jadi poin ke bawah. Dipecah per baris (Enter) dan per koma; koma di angka (2,5 km) tidak dipecah. */
@@ -7129,7 +7177,7 @@ function teksPromosi(props, untuk) {
     if (dp.length) baris.push.apply(baris, [''].concat(dp));
     baris.push('');
   });
-  baris.push('Info dan jadwal survei hubungi\n' + CONFIG.IDENTITAS_WA + '\n' + CONFIG.NO_HP_PEMILIK);   // 5.15: + nomor HP
+  baris.push(penutup('pembeli'));   // 5.23: bisa diubah di menu Pesan penutup
   return baris.join('\n');
 }
 
@@ -7403,6 +7451,39 @@ function bersihkanNama(s) {
 /* ════════════════════════════════════════════════════════════
    LAYAR: BARU DIHAPUS
    ════════════════════════════════════════════════════════════ */
+
+/* 5.23: LAYAR PESAN PENUTUP — 4 kotak, disimpan sekali ketuk. */
+function layarPenutup(isi) {
+  kepala({ judul: 'Pesan Penutup' });
+  const wb = el('div');
+  const kotak = PENUTUP_INFO.map(function (x) {
+    const b = bidangTeks('fPenutup-' + x[0], x[1], x[2], penutup(x[0]), { rows: '5', maxlength: '600' }, true);
+    b.wadah.append(el('div', { class: 'tengah-teks' }, tombol('tombol-kedua tombol-kecil', 'ulang', 'Pakai teks bawaan', function () { b.isian.value = penutupBawaan(x[0]); b.isian.focus(); })));
+    return { k: x[0], b: b };
+  });
+  const simpanT = tombol('tombol-utama', 'centang', 'Simpan pesan penutup', simpan);
+  isi.append(el('p', { class: 'redup', text: 'Kalimat ini ikut terkirim di bawah pesan WhatsApp. Ubah sesuka hati, lalu ketuk Simpan. Berlaku di semua HP.' }), wb);
+  kotak.forEach(function (x) { isi.append(el('div', { class: 'kartu jarak-atas-kecil' }, x.b.wadah)); });
+  isi.append(el('div', { class: 'jarak-atas' }, simpanT));
+  sisipBanner(wb);
+
+  async function simpan() {
+    if (S.sibuk) return;
+    const kirim = {};
+    kotak.forEach(function (x) { const v = x.b.isian.value.replace(/\r/g, '').trim(); kirim[x.k] = v === penutupBawaan(x.k) ? '' : v; });   // sama dengan bawaan = simpan kosong
+    S.sibuk = true;
+    tampilMemuat('Sedang menyimpan pesan penutup...');
+    try {
+      const j = await panggil('simpanPenutup', kirim);
+      if (!j.ok) { tampilBanner(wb, { jenis: 'gagal', judul: 'Belum tersimpan', pesan: j.pesan }); return; }
+      S.data.penutup = Object.assign({}, S.data.penutup || {}, j.data.penutup);
+      kotak.forEach(function (x) { x.b.isian.value = penutup(x.k); });
+      tampilBanner(wb, { jenis: 'sukses', judul: 'Pesan penutup tersimpan', pesan: 'Pesan WhatsApp berikutnya memakai kalimat ini.' });
+    } catch (e) {
+      if (!(e instanceof GalatSesi)) tampilBanner(wb, { jenis: 'gagal', judul: 'Belum tersimpan', pesan: 'Periksa internet, lalu coba lagi.' });
+    } finally { tutupMemuat(); S.sibuk = false; }
+  }
+}
 
 function layarDihapus(isi) {
   kepala({ judul: 'Baru Dihapus' });

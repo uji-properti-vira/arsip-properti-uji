@@ -9,7 +9,7 @@
    langsung terpasang. Simpanan hanya dipakai bila internet mati atau terlalu lambat.
    ============================================================ */
 
-const VERSI = 'app-v61';
+const VERSI = 'app-v62';
 const FILE_TAMPILAN = [
   './',
   './index.html',
