@@ -1258,3 +1258,12 @@ body.layar-masuk .isi { max-width: none; padding: 0; }
 /* 5.22: harga coret di Listing */
 .listing-harga.harga-promo { margin: 0; }
 .listing-harga .harga-coret-kecil { display: block; font-size: 13px; font-weight: 600; color: var(--redup); text-decoration: line-through; }
+
+/* 5.24: pilih kirim dan banner per gambar listing */
+.gambar-pilih { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); color: #9A9A9A; cursor: pointer; padding: 0; }
+.gambar-pilih[aria-pressed='true'] { background: #2E7D5B; color: #fff; }
+.gambar-pilih svg { width: 16px; height: 16px; }
+.gambar-banner { position: absolute; left: 6px; bottom: 6px; border: 0; border-radius: 12px; padding: 3px 9px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.92); color: #12256A; cursor: pointer; }
+.gambar-banner[aria-pressed='true'] { background: #F7943A; color: #fff; }
+.gambar-kotak.tidak-dikirim img { opacity: .4; }
+.gambar-kotak:not(.tidak-dikirim) { outline: 2px solid #2E7D5B; outline-offset: -2px; }

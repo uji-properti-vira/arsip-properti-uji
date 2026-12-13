@@ -1,6 +1,7 @@
 /* VERSI UJI — akun virakhususgame@gmail.com */
 /* ============================================================
    ARSIP PROPERTI — Logika tampilan (javascript.js)
+   Versi 5.24 — 13 Desember 2026. Baru: gambar Listing bisa dipilih satu per satu: centang Kirim (yang tidak dicentang tidak ikut terkirim) dan tombol Banner per gambar, plus Banner semua / Lepas semua.
    Versi 5.23 — 13 Desember 2026. Butuh Code.gs 4.0. Baru: gaya gambar Listing jadi Banner / Watermark / Polos (awal Polos, dipilih saat kirim; Banner di gambar pertama atau semua), disiapkan di belakang layar 2 sekaligus; menu Pesan penutup (4 kotak: Klien ke Pembeli, Klien ke Rekan agen, Listing Stok, Listing Dicari) yang bisa diubah sendiri, disimpan di server.
    Versi 5.22 — 11 Desember 2026. Butuh Code.gs 3.9. Baru: harga promo (harga coret) di Listing Stok: isian di formulir, harga lama dicoret di daftar/rincian, dan di pesan WA ~harga lama~ *harga promo*.
    Versi 5.21 — 10 Desember 2026. Butuh Code.gs 3.8. Baru: gambar Listing maks 10; unggah lebih cepat (semua gambar dikecilkan bersamaan, lalu dikirim per 5 dalam satu kiriman, bukan satu per satu).
@@ -103,7 +104,7 @@ const CONFIG = {
   IDENTITAS_WA: 'Puji Tan - GP Kemang',   // cara memperkenalkan diri ke agen atau broker lain
   SEBUTAN_PEMBELI: 'investor properti',   // dipakai kalau pesannya tidak ditujukan ke satu orang tertentu
   FOTO_PER_HALAMAN: 6,        // foto per halaman di layar Bagikan (2 kolom x 3 baris)
-  VERSI: '5.23',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
+  VERSI: '5.24',              // versi tampilan, tampil di paling bawah Beranda (naikkan setiap revisi)
   VERSI_SERVER_MIN: '4.0'     // versi Code.gs yang dibutuhkan tampilan ini
 };
 
@@ -5536,7 +5537,6 @@ async function unggahGambarListingBanyak(idListing, blobList, ubah) {
 }
 // 5.19: gaya kirim gambar listing ('watermark' atau 'polos'), diingat di HP.
 function gayaKirimListing() { try { const g = localStorage.getItem('gayaListing2'); return g === 'banner' || g === 'watermark' ? g : 'polos'; } catch (e) { return 'polos'; } }   // 5.23: awal Polos
-function bannerListingSemua() { try { return localStorage.getItem('bannerListing') === 'semua'; } catch (e) { return false; } }
 /** 5.23: listing dibentuk seperti properti supaya banner menu klien bisa dipakai. */
 function propDariListing(l) {
   const sewa = l.tawar === 'sewa', promo = promoListing(l) ? l.harga_promo : '';
@@ -5628,9 +5628,9 @@ function lihatGambarBesar(src) {
 function bagianGambarListing(l, wb) {
   const wadah = el('div', { class: 'gambar-listing' });
   const st = S.layar;
-  let blobs = [], olahan = {}, antre = [], jalan = 0, gen = 0;   // 5.23: gambar ber-gaya disiapkan di belakang layar, 2 sekaligus
+  let blobs = [], olahan = {}, antre = [], jalan = 0, gen = 0, kirimP = [], bannerP = [];   // 5.24: pilihan per gambar   // 5.23: gambar ber-gaya disiapkan di belakang layar, 2 sekaligus
   const jumlah = function () { return jumlahGambarListing(l); };
-  const gayaUntuk = function (i) { const g = gayaKirimListing(); return g === 'polos' || (g === 'banner' && i > 0 && !bannerListingSemua()) ? '' : g; };
+  const gayaUntuk = function (i) { const g = gayaKirimListing(); return !kirimP[i] || g === 'polos' || (g === 'banner' && !bannerP[i]) ? '' : g; };
   const hasilUntuk = function (i) { const g = gayaUntuk(i), v = g && olahan[g + '|' + i]; return v instanceof Blob ? v : blobs[i]; };
   const belumSiap = function () { return blobs.some(function (b, i) { const g = gayaUntuk(i), v = g && olahan[g + '|' + i]; return b && g && !(v instanceof Blob || v === false); }); };
   const pompa = function () {
@@ -5668,13 +5668,17 @@ function bagianGambarListing(l, wb) {
     kosongkan(wadah);
     blobs = []; olahan = {}; antre = []; gen++;
     const n = jumlah();
+    kirimP = []; bannerP = [];
+    for (let i = 0; i < n; i++) { kirimP[i] = true; bannerP[i] = i === 0; }   // 5.24: bawaan semua dikirim, banner di gambar pertama
     const kisi = el('div', { class: 'gambar-kisi' + (n ? '' : ' tersembunyi') });
     const kotak = [];
     for (let i = 0; i < n; i++) {
       const img = el('img', { alt: 'Gambar promo ' + (i + 1) });
-      const k = el('div', { class: 'gambar-kotak' }, img,
+      const pk = el('button', { type: 'button', class: 'gambar-pilih', 'aria-pressed': 'true', 'aria-label': 'Kirim gambar ' + (i + 1), onclick: function () { kirimP[i] = !kirimP[i]; aturTanda(); siapkan(); } }, ikon('centang', 'ikon-mini'));
+      const pb = el('button', { type: 'button', class: 'gambar-banner', 'aria-pressed': 'false', text: 'Banner', onclick: function () { bannerP[i] = !bannerP[i]; aturTanda(); siapkan(); } });
+      const k = el('div', { class: 'gambar-kotak' }, img, pk, pb,
         el('button', { type: 'button', class: 'gambar-hapus', 'aria-label': 'Hapus gambar ' + (i + 1), onclick: function () { hapus(i); } }, ikon('silang', 'ikon-mini')));
-      kotak.push({ k: k, img: img });
+      kotak.push({ k: k, img: img, pk: pk, pb: pb });
       kisi.append(k);
     }
     const masukan = el('input', { type: 'file', accept: 'image/*', multiple: true, class: 'tersembunyi', tabindex: '-1', 'aria-hidden': 'true' });
@@ -5686,23 +5690,35 @@ function bagianGambarListing(l, wb) {
     const tombolKetL = tombol('tombol-wa', ikonWa('putih'), 'Kirim keterangan', function () { kirimKetListing(tandaKetL); });
     const tandaKetL = el('p', { class: 'kecil teks-hijau tengah-teks tersembunyi', text: '✓ Sudah dibuka di WhatsApp' });
     const tombolGbr = n ? tombol('tombol-wa', ikonWa('putih'), 'Kirim gambar (' + n + ')', function () { bagikan(tombolGbr); }) : null;
-    const pilihBanner = grupPilihan('Banner dipasang di', '', [{ nilai: 'pertama', label: 'Gambar pertama' }, { nilai: 'semua', label: 'Semua gambar' }], bannerListingSemua() ? 'semua' : 'pertama', function (v) {
-      try { localStorage.setItem('bannerListing', v || 'pertama'); } catch (e) { /* tidak apa-apa */ }
-      siapkan();
-    });
-    pilihBanner.wadah.classList.toggle('tersembunyi', gayaKirimListing() !== 'banner');
+    const semuaB = function (v) { for (let i = 0; i < n; i++) bannerP[i] = v; aturTanda(); siapkan(); };
+    const pilihBanner = { wadah: el('div', { class: 'baris-2' }, tombol('tombol-kedua tombol-kecil', null, 'Banner semua', function () { semuaB(true); }), tombol('tombol-kedua tombol-kecil', null, 'Lepas semua', function () { semuaB(false); })) };
+    const petunjuk = el('p', { class: 'kecil redup' });
+    // 5.24: tanda per gambar dan angka di tombol kirim selalu ikut pilihan terbaru
+    const aturTanda = function () {
+      const banner = gayaKirimListing() === 'banner';
+      kotak.forEach(function (x, i) {
+        x.k.classList.toggle('tidak-dikirim', !kirimP[i]);
+        x.pk.setAttribute('aria-pressed', kirimP[i] ? 'true' : 'false');
+        x.pb.setAttribute('aria-pressed', bannerP[i] ? 'true' : 'false');
+        x.pb.classList.toggle('tersembunyi', !banner);
+      });
+      pilihBanner.wadah.classList.toggle('tersembunyi', !banner);
+      petunjuk.textContent = 'Ketuk centang untuk memilih gambar yang dikirim.' + (banner ? ' Ketuk "Banner" untuk memasang atau melepas banner.' : '');
+      if (tombolGbr) tombolGbr.querySelector('span').textContent = 'Kirim gambar (' + kirimP.filter(Boolean).length + ')';
+    };
     const tombolBagi = el('div', { class: 'tumpuk jarak-atas-kecil' },
       el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 1' }), tombolKetL, tandaKetL),
       tombolGbr ? el('div', { class: 'tumpuk-kecil' }, el('p', { class: 'langkah-kirim', text: 'Langkah 2' }),
         grupPilihan('Gaya gambar', 'Dipilih saat kirim; gambar asli tetap bersih', [{ nilai: 'banner', label: 'Banner' }, { nilai: 'watermark', label: 'Watermark' }, { nilai: 'polos', label: 'Polos' }], gayaKirimListing(), function (g) {
           try { localStorage.setItem('gayaListing2', g || 'polos'); } catch (e) { /* tidak apa-apa */ }
-          pilihBanner.wadah.classList.toggle('tersembunyi', gayaKirimListing() !== 'banner');
+          aturTanda();
           siapkan();
-        }, false, 'baris-3').wadah, pilihBanner.wadah, tombolGbr) : null,
+        }, false, 'baris-3').wadah, pilihBanner.wadah, petunjuk, tombolGbr) : null,
       el('div', { class: 'tengah-teks' }, tombol('tombol-kedua tombol-kecil', 'salin', 'Salin keterangan', function () {
         try { navigator.clipboard.writeText(teksKetListing()); } catch (e) { /* abaikan */ }
         tampilBanner(wb, { jenis: 'sukses', judul: 'Keterangan disalin', pesan: 'Tempel di WhatsApp atau aplikasi lain.' });
       })));
+    aturTanda();
     wadah.append(kisi);
     if (tombolTambah) wadah.append(tombolTambah);
     if (tombolBagi) wadah.append(tombolBagi);
@@ -5794,7 +5810,8 @@ function bagianGambarListing(l, wb) {
   }
 
   async function bagikan(t) {
-    const ada = blobs.filter(Boolean);
+    const ada = blobs.filter(function (b, i) { return b && kirimP[i]; });   // 5.24: hanya yang dicentang
+    if (!kirimP.some(Boolean)) { umumkan('Centang dulu gambar yang mau dikirim.'); return; }
     if (!ada.length) { umumkan('Gambar belum selesai dimuat.'); return; }
     const dasar = (l.nama || 'Listing').replace(/[^\w\- ]+/g, '').trim();
     // 5.19/5.23: menu bagikan harus dibuka langsung setelah diketuk (iPhone menolak bila ada jeda), jadi gaya disiapkan dulu.
@@ -5810,7 +5827,7 @@ function bagianGambarListing(l, wb) {
       }, 200);
       return;
     }
-    const siap = blobs.map(function (b, i) { return b && hasilUntuk(i); }).filter(Boolean);
+    const siap = blobs.map(function (b, i) { return b && kirimP[i] && hasilUntuk(i); }).filter(Boolean);
     t.disabled = true;
     t.querySelector('span').textContent = 'Membuka menu...';
     let files = [];
